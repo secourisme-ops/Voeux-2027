@@ -510,7 +510,9 @@
     ['pointerdown', 'keydown', 'touchstart'].forEach((evtName) => {
       document.addEventListener(
         evtName,
-        () => {
+        (event) => {
+          // Le bouton son gère lui-même son activation
+          if (audioToggleBtn.contains(event.target)) return;
           if (!isMuted && (!audioCtx || audioCtx.state === 'suspended')) {
             unlockAudioContext();
           }
