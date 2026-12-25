@@ -1,0 +1,773 @@
+```html
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vœux 2027 - Cellule Secourisme GGD85 | Moniteur Cardiaque</title>
+  <!-- Importation des polices Google Fonts pour le style médical et moderne -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-dark: #070b10;
+      --panel-bg: #0d1520;
+      --ecg-green: #00ff66;
+      --heart-red: #ff2a4b;
+      --gendarmerie-blue: #1b4f9c;
+      --gold: #f5c542;
+      --text-main: #e2e8f0;
+      --border-color: #1e293b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: 'Montserrat', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+      padding: 16px;
+      position: relative;
+    }
+
+    /* Grille médicale subtile en arrière-plan */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(0, 255, 102, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 255, 102, 0.05) 1px, transparent 1px);
+      background-size: 25px 25px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Châssis principal du moniteur multiparamétrique */
+    .monitor-frame {
+      width: 100%;
+      max-width: 900px;
+      background: var(--panel-bg);
+      border: 2px solid var(--border-color);
+      border-radius: 16px;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.85), inset 0 0 20px rgba(0, 255, 102, 0.05);
+      padding: 24px;
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Barre d'état supérieure en police monospace */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 14px;
+      margin-bottom: 22px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.95rem;
+      color: var(--ecg-green);
+      letter-spacing: 0.4px;
+    }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .top-bar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .audio-btn {
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--ecg-green);
+      border: 1px solid #29415e;
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.82rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .audio-btn:hover {
+      background: rgba(30, 41, 59, 0.95);
+      border-color: var(--ecg-green);
+    }
+
+    .audio-btn.muted {
+      color: #94a3b8;
+      border-color: #334155;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--ecg-green);
+      box-shadow: 0 0 8px var(--ecg-green);
+      animation: blink 1s infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+
+    /* Grille à deux colonnes (1 colonne sous 700px) */
+    .screen-grid {
+      display: grid;
+      grid-template-columns: 1fr 220px;
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 700px) {
+      .screen-grid {
+        grid-template-columns: 1fr;
+      }
+      .monitor-frame {
+        padding: 16px;
+      }
+    }
+
+    /* Zone d'affichage du tracé ECG */
+    .ecg-box {
+      background: #04070a;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      position: relative;
+      height: 220px;
+      overflow: hidden;
+    }
+
+    canvas#ecgCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Panneau latéral des constantes vitales */
+    .vitals-panel {
+      background: #04070a;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 16px;
+      font-family: 'Share Tech Mono', monospace;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .vital-item label {
+      font-size: 0.75rem;
+      color: #64748b;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .vital-value {
+      font-size: 2rem;
+      font-weight: bold;
+      color: var(--ecg-green);
+      line-height: 1.1;
+      transition: color 0.3s ease;
+    }
+
+    .vital-value.red {
+      color: var(--heart-red);
+      text-shadow: 0 0 12px rgba(255, 42, 75, 0.55);
+    }
+
+    .vital-value.gold {
+      color: var(--gold);
+      font-size: 1.65rem;
+    }
+
+    /* Zone du bouton d'action principal */
+    .action-zone {
+      margin-top: 24px;
+      text-align: center;
+    }
+
+    @keyframes subtleButtonPulse {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 18px rgba(217, 30, 54, 0.45), 0 0 0 0 rgba(255, 42, 75, 0.25);
+      }
+      50% {
+        transform: scale(1.03);
+        box-shadow: 0 0 28px rgba(255, 42, 75, 0.72), 0 0 0 6px rgba(255, 42, 75, 0);
+      }
+    }
+
+    .btn-pulse {
+      background: linear-gradient(135deg, #d91e36, #9b1123);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      padding: 14px 32px;
+      font-family: 'Montserrat', sans-serif;
+      font-size: 1.05rem;
+      font-weight: 700;
+      border-radius: 50px;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(217, 30, 54, 0.45);
+      animation: subtleButtonPulse 2.4s ease-in-out infinite;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+    }
+
+    .btn-pulse:hover:not(:disabled) {
+      animation-play-state: paused;
+      transform: scale(1.045);
+      box-shadow: 0 0 32px rgba(255, 42, 75, 0.82);
+    }
+
+    .btn-pulse:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn-pulse:disabled {
+      animation: none;
+    }
+
+    .btn-subtext {
+      font-size: 0.72rem;
+      font-weight: 400;
+      text-transform: lowercase;
+      letter-spacing: 0.8px;
+      color: rgba(255, 255, 255, 0.8);
+    }
+
+    /* Écran de révélation des vœux */
+    .wishes-reveal {
+      display: none;
+      text-align: center;
+      animation: fadeInScale 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      padding: 20px 8px;
+    }
+
+    @keyframes fadeInScale {
+      from {
+        opacity: 0;
+        transform: scale(0.92);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    .wishes-title {
+      font-size: clamp(1.6rem, 4vw, 2.2rem);
+      font-weight: 900;
+      background: linear-gradient(90deg, #ffffff, var(--gold), #ffffff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 18px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    .wishes-text {
+      font-size: 1.05rem;
+      line-height: 1.68;
+      color: #cbd5e1;
+      max-width: 660px;
+      margin: 0 auto 22px;
+    }
+
+    .signature {
+      font-weight: 700;
+      color: var(--gold);
+      font-size: 1.08rem;
+      letter-spacing: 0.5px;
+    }
+
+    /* Canvas plein écran pour les confettis */
+    canvas#confettiCanvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Canvas dédié aux confettis tricolores et dorés -->
+  <canvas id="confettiCanvas"></canvas>
+
+  <main class="monitor-frame" role="main">
+    <!-- Barre supérieure du moniteur -->
+    <header class="top-bar">
+      <div class="status-badge">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">UNITÉ MOBILE GGD85 // EN ATTENTE DE SIGNAL 2027</span>
+      </div>
+      <div class="top-bar-right">
+        <button type="button" class="audio-btn" id="audioToggleBtn" aria-pressed="true" title="Activer ou couper le son du moniteur">
+          <span id="audioIcon">🔊</span>
+          <span id="audioLabel">SON ECG ACTIF</span>
+        </button>
+        <div>SEC-85 // DÉRIVATION II</div>
+      </div>
+    </header>
+
+    <!-- Écran initial : ECG et constantes vitales -->
+    <section id="initialScreen">
+      <div class="screen-grid">
+        <div class="ecg-box">
+          <canvas id="ecgCanvas"></canvas>
+        </div>
+
+        <aside class="vitals-panel" aria-label="Constantes vitales">
+          <div class="vital-item">
+            <label>FC (BPM)</label>
+            <div class="vital-value" id="bpmVal">68</div>
+          </div>
+          <div class="vital-item">
+            <label>SPO2 (%)</label>
+            <div class="vital-value">99%</div>
+          </div>
+          <div class="vital-item">
+            <label>INDICE COHÉSION</label>
+            <div class="vital-value gold" id="cohesionVal">STABLE</div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="action-zone">
+        <button type="button" class="btn-pulse" id="pulseBtn">
+          <span>❤️ Prendre le pouls de 2027</span>
+          <span class="btn-subtext">cliquez ici</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Écran de révélation des vœux -->
+    <section class="wishes-reveal" id="wishesScreen" aria-live="polite">
+      <h1 class="wishes-title">Excellente Année 2027 !</h1>
+      <p class="wishes-text">
+        Du bocage jusqu'à l'océan, que cette nouvelle année batte au rythme de la santé, de la solidarité et de la réussite dans toutes vos missions.<br /><br />
+        Parce que chaque geste compte et que la cohésion reste notre plus belle force, nous vous adressons nos vœux les plus chaleureux.
+      </p>
+      <div class="signature">— Les formateurs de la Cellule Secourisme du GGD85 —</div>
+    </section>
+  </main>
+
+  <script>
+    // Moteur audio Web Audio API pour les bips ECG synchronisés et le carillon final
+    let audioCtx = null;
+    let isMuted = false;
+    let isUnlocked = false;
+    let boostMode = false;
+    let accelProgress = 0; // Progression de 0 (68 BPM normal) à 1 (accélération rapide)
+
+    const audioToggleBtn = document.getElementById('audioToggleBtn');
+    const audioIcon = document.getElementById('audioIcon');
+    const audioLabel = document.getElementById('audioLabel');
+
+    function updateAudioButtonUI() {
+      if (isMuted) {
+        audioToggleBtn.classList.add('muted');
+        audioToggleBtn.setAttribute('aria-pressed', 'false');
+        audioIcon.textContent = '🔇';
+        audioLabel.textContent = 'SON COUPÉ';
+      } else {
+        audioToggleBtn.classList.remove('muted');
+        audioToggleBtn.setAttribute('aria-pressed', 'true');
+        audioIcon.textContent = isUnlocked ? '🔊' : '🔈';
+        audioLabel.textContent = isUnlocked ? 'SON ECG ACTIF' : 'ACTIVER SON ECG';
+      }
+    }
+
+    // Déverrouille ou reprend l'AudioContext à la suite d'un geste utilisateur
+    async function unlockAudioContext() {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return false;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+          await audioCtx.resume();
+        }
+        isUnlocked = audioCtx.state === 'running';
+        updateAudioButtonUI();
+        return isUnlocked;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    // Joue un bip de scope médical propre avec enveloppe d'attaque et de relâchement sans clic
+    function playMonitorBeep(freq = 880, duration = 0.085, peakGain = 0.06) {
+      if (isMuted || !audioCtx || audioCtx.state !== 'running') return;
+
+      try {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const overtone = audioCtx.createOscillator();
+        const overtoneGain = audioCtx.createGain();
+        const masterGain = audioCtx.createGain();
+
+        // Ton principal doux de moniteur (sinusoïde)
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+
+        // Légère harmonique triangulaire discrète pour un rendu réaliste de scope
+        overtone.type = 'triangle';
+        overtone.frequency.setValueAtTime(freq * 2, now);
+        overtoneGain.gain.setValueAtTime(0.14, now);
+
+        // Enveloppe douce pour éviter tout claquement numérique
+        masterGain.gain.setValueAtTime(0.0001, now);
+        masterGain.gain.linearRampToValueAtTime(peakGain, now + 0.008);
+        masterGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(masterGain);
+        overtone.connect(overtoneGain);
+        overtoneGain.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+
+        osc.start(now);
+        overtone.start(now);
+
+        const stopTime = now + duration + 0.015;
+        osc.stop(stopTime);
+        overtone.stop(stopTime);
+      } catch (e) {
+        // Sécurité si l'environnement audio est indisponible
+      }
+    }
+
+    // Carillon ascendant final lors de la transmission des vœux
+    function playCelebrationChime() {
+      if (isMuted || !audioCtx || audioCtx.state !== 'running') return;
+      const notes = [
+        { freq: 523.25, delay: 0, dur: 0.14, vol: 0.075 },
+        { freq: 659.25, delay: 120, dur: 0.14, vol: 0.075 },
+        { freq: 783.99, delay: 240, dur: 0.16, vol: 0.08 },
+        { freq: 1046.50, delay: 380, dur: 0.42, vol: 0.095 }
+      ];
+      notes.forEach((n) => {
+        setTimeout(() => playMonitorBeep(n.freq, n.dur, n.vol), n.delay);
+      });
+    }
+
+    // Bouton Mute / Unmute dans la barre supérieure
+    audioToggleBtn.addEventListener('click', async (event) => {
+      event.stopPropagation();
+      if (isMuted) {
+        isMuted = false;
+        const ok = await unlockAudioContext();
+        updateAudioButtonUI();
+        if (ok) {
+          playMonitorBeep(880, 0.075, 0.055);
+        }
+      } else if (!isUnlocked) {
+        const ok = await unlockAudioContext();
+        updateAudioButtonUI();
+        if (ok) {
+          playMonitorBeep(880, 0.075, 0.055);
+        }
+      } else {
+        isMuted = true;
+        updateAudioButtonUI();
+      }
+    });
+
+    // Déverrouillage automatique de l'AudioContext dès la première interaction sur la page
+    ['pointerdown', 'keydown', 'touchstart'].forEach((evtName) => {
+      document.addEventListener(
+        evtName,
+        () => {
+          if (!isMuted && (!audioCtx || audioCtx.state === 'suspended')) {
+            unlockAudioContext();
+          }
+        },
+        { passive: true }
+      );
+    });
+
+    // Configuration et redimensionnement responsive du canvas ECG
+    const canvas = document.getElementById('ecgCanvas');
+    const ctx = canvas.getContext('2d');
+    let width = 0;
+    let height = 0;
+
+    function resizeCanvas() {
+      const parent = canvas.parentElement;
+      if (!parent) return;
+      width = canvas.width = parent.clientWidth;
+      height = canvas.height = parent.clientHeight;
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    let x = 0;
+    let lastY = height / 2;
+    let speed = 2.5;
+    let beatTimer = 0;
+    let beepTriggered = false;
+    let bpmAnimationFrameId = null;
+
+    // Calcul de l'amplitude du cycle cardiaque (onde P, complexe QRS, onde T)
+    function getECGOffset(phase) {
+      if (phase < 0.1) {
+        return -8 * Math.sin((phase / 0.1) * Math.PI);
+      }
+      if (phase >= 0.18 && phase < 0.21) {
+        return 12;
+      }
+      if (phase >= 0.21 && phase < 0.26) {
+        return -75 * Math.sin(((phase - 0.21) / 0.05) * Math.PI);
+      }
+      if (phase >= 0.26 && phase < 0.30) {
+        return 22;
+      }
+      if (phase >= 0.42 && phase < 0.56) {
+        return -16 * Math.sin(((phase - 0.42) / 0.14) * Math.PI);
+      }
+      return 0;
+    }
+
+    // Boucle de dessin du tracé ECG et synchronisation sonore avec chaque pic R
+    function drawECG() {
+      if (width === 0 || height === 0) {
+        resizeCanvas();
+      }
+
+      // Accélération progressive fluide sur 5000 ms lors de la phase de prise de pouls
+      if (boostMode) {
+        const accelDurationMs = 5000;
+        if (boostStartTime !== null) {
+          accelProgress = Math.min(1, (performance.now() - boostStartTime) / accelDurationMs);
+        } else {
+          accelProgress = Math.min(1, accelProgress + 0.0055);
+        }
+        // Courbe d'accélération douce (ease-in-out) de la vitesse et du rythme sur 5 secondes
+        const eased = accelProgress < 0.5
+          ? 2 * accelProgress * accelProgress
+          : 1 - Math.pow(-2 * accelProgress + 2, 2) / 2;
+        speed = 2.5 + eased * 4.6; // Accélère progressivement de 2.5 à 7.1 px/frame
+      } else {
+        speed = 2.5;
+      }
+
+      ctx.fillStyle = 'rgba(4, 7, 10, 0.06)';
+      ctx.fillRect(0, 0, width, height);
+      ctx.clearRect(x, 0, 18, height);
+
+      beatTimer += speed * 0.008;
+      if (beatTimer >= 1) {
+        beatTimer -= 1;
+        beepTriggered = false;
+      }
+
+      // Déclenchement du bip à l'approche du pic R (phase ~ 0.22)
+      if (beatTimer >= 0.22 && !beepTriggered) {
+        beepTriggered = true;
+        const initScreen = document.getElementById('initialScreen');
+        if (!isMuted && initScreen && initScreen.style.display !== 'none') {
+          if (audioCtx && audioCtx.state === 'running') {
+            // Fréquence qui monte progressivement de ~880 Hz vers ~1120 Hz sur 5 secondes
+            const currentFreq = 880 + accelProgress * 240;
+            // Durée du bip légèrement plus courte quand le rythme s'accélère
+            const currentDur = 0.088 - accelProgress * 0.032;
+            const currentVol = 0.052 + accelProgress * 0.018;
+            playMonitorBeep(currentFreq, currentDur, currentVol);
+          }
+        }
+      }
+
+      const currentY = (height / 2) + getECGOffset(beatTimer);
+
+      ctx.beginPath();
+      ctx.strokeStyle = boostMode ? '#ff2a4b' : '#00ff66';
+      ctx.lineWidth = 3;
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = boostMode ? '#ff2a4b' : '#00ff66';
+      ctx.moveTo(x, lastY);
+      ctx.lineTo(x + speed, currentY);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      lastY = currentY;
+      x += speed;
+      if (x >= width) {
+        x = 0;
+        lastY = (height / 2) + getECGOffset(beatTimer);
+      }
+
+      requestAnimationFrame(drawECG);
+    }
+
+    // Rampe numérique fluide de la fréquence cardiaque affichée sur 5 secondes (68 BPM -> accélération -> 2027)
+    function animateBpmRamp(bpmEl, cohesionEl, durationMs = 5000) {
+      if (bpmAnimationFrameId) {
+        cancelAnimationFrame(bpmAnimationFrameId);
+      }
+      const startTime = performance.now();
+      const startBpm = 68;
+      const peakBpm = 185;
+      let highCohesionSet = false;
+
+      function step(now) {
+        const elapsed = now - startTime;
+        const t = Math.min(1, elapsed / durationMs);
+
+        if (!highCohesionSet && t >= 0.5) {
+          highCohesionSet = true;
+          cohesionEl.innerText = 'ÉLEVÉE';
+        }
+
+        if (t < 0.9) {
+          const rampT = t / 0.9;
+          const easedRamp = rampT * rampT;
+          const currentVal = Math.round(startBpm + (peakBpm - startBpm) * easedRamp);
+          bpmEl.innerText = String(currentVal);
+          bpmAnimationFrameId = requestAnimationFrame(step);
+        } else {
+          bpmEl.innerText = '2027';
+          cohesionEl.innerText = 'MAXIMALE';
+        }
+      }
+
+      bpmAnimationFrameId = requestAnimationFrame(step);
+    }
+
+    // Animation des confettis tricolores et dorés
+    function launchConfetti() {
+      const cCanvas = document.getElementById('confettiCanvas');
+      const cCtx = cCanvas.getContext('2d');
+      cCanvas.width = window.innerWidth;
+      cCanvas.height = window.innerHeight;
+
+      const colors = ['#1b4f9c', '#ffffff', '#ff2a4b', '#f5c542'];
+      const particles = Array.from({ length: 110 }, () => ({
+        x: Math.random() * cCanvas.width,
+        y: Math.random() * cCanvas.height - cCanvas.height,
+        r: Math.random() * 6 + 3,
+        d: Math.random() * 3 + 1.5,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      }));
+
+      function animateConfetti() {
+        cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height);
+        particles.forEach((p) => {
+          p.y += p.d;
+          p.x += Math.sin(p.y * 0.02);
+          if (p.y > cCanvas.height) {
+            p.y = -10;
+            p.x = Math.random() * cCanvas.width;
+          }
+          cCtx.beginPath();
+          cCtx.fillStyle = p.color;
+          cCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          cCtx.fill();
+        });
+        requestAnimationFrame(animateConfetti);
+      }
+
+      animateConfetti();
+    }
+
+    let boostStartTime = null;
+    let revealTimeoutId = null;
+
+    // Déclenchement de la séquence d'accélération de 5 secondes puis de révélation des vœux
+    async function triggerWishes() {
+      if (!isMuted) {
+        await unlockAudioContext();
+      }
+
+      if (revealTimeoutId) {
+        clearTimeout(revealTimeoutId);
+      }
+
+      boostMode = true;
+      boostStartTime = performance.now();
+      accelProgress = 0;
+
+      const bpmEl = document.getElementById('bpmVal');
+      const cohesionEl = document.getElementById('cohesionVal');
+      const statusTextEl = document.getElementById('statusText');
+      const statusDotEl = document.getElementById('statusDot');
+      const pulseBtnEl = document.getElementById('pulseBtn');
+
+      if (pulseBtnEl) {
+        pulseBtnEl.disabled = true;
+        pulseBtnEl.style.opacity = '0.75';
+        pulseBtnEl.style.cursor = 'default';
+      }
+
+      bpmEl.classList.add('red');
+      animateBpmRamp(bpmEl, cohesionEl, 5000);
+
+      cohesionEl.innerText = 'EN HAUSSE';
+      statusTextEl.innerText = 'ACCÉLÉRATION DU RYTHME // PRISE DU POULS 2027';
+      statusDotEl.style.background = '#ff2a4b';
+      statusDotEl.style.boxShadow = '0 0 10px #ff2a4b';
+
+      // Révélation de l'écran de vœux après 5000 ms (5 secondes) d'accélération
+      revealTimeoutId = setTimeout(() => {
+        cohesionEl.innerText = 'MAXIMALE';
+        statusTextEl.innerText = 'RYTHME CARDIAQUE OPTIMAL // VŒUX TRANSMIS';
+        document.getElementById('initialScreen').style.display = 'none';
+        document.getElementById('wishesScreen').style.display = 'block';
+        playCelebrationChime();
+        launchConfetti();
+      }, 5000);
+    }
+
+    document.getElementById('pulseBtn').addEventListener('click', triggerWishes);
+
+    window.addEventListener('resize', () => {
+      const cCanvas = document.getElementById('confettiCanvas');
+      cCanvas.width = window.innerWidth;
+      cCanvas.height = window.innerHeight;
+    });
+
+    // Démarrage de l'animation dès le chargement complet de la fenêtre
+    window.onload = function () {
+      updateAudioButtonUI();
+      resizeCanvas();
+      lastY = height / 2;
+      drawECG();
+    };
+  </script>
+</body>
+</html>
+```
